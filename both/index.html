@@ -231,7 +231,7 @@ const MARKETS=[['R_10','Volatility 10'],['R_25','Volatility 25'],['R_50','Volati
   ['1HZ50V','Volatility 50 (1s)'],['1HZ75V','Volatility 75 (1s)'],['1HZ90V','Volatility 90 (1s)'],['1HZ100V','Volatility 100 (1s)']];
 const NAME=Object.fromEntries(MARKETS);
 const PAYOUT=0.965, WINDOW=100, HISTORY=1000, SIDES=['over','under'];
-const S={bar:{over:1,under:8},minOcc:2,maxRep:0,sym:'R_100',demo:false,ws:null,subId:null,digits:[],pip:{},scan:[],pend:null,paper:null,demoTimer:null,seq:0,scanning:false,ready:false};
+const S={bar:{over:1,under:8},minOcc:2,maxRep:0,sym:'R_100',demo:false,ws:null,subId:null,digits:[],pip:{},scan:[],pend:null,paper:null,demoTimer:null,seq:0,demoHist:{},scanning:false,ready:false};
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const cap=s=>s==='over'?'Over':'Under';
@@ -318,7 +318,7 @@ async function goLive(){
   watch(S.sym);
 }
 async function fetchDigits(sym){
-  if(S.demo) return demoDigits(HISTORY);
+  if(S.demo) return (S.demoHist[sym]||demoDigits(HISTORY)).slice();
   const m=await send({ticks_history:sym,count:HISTORY,end:'latest',style:'ticks'});
   const pip=m.pip_size??2; S.pip[sym]=pip;
   return m.history.prices.map(p=>Number(Number(p).toFixed(pip).slice(-1)));
@@ -456,7 +456,8 @@ async function scan(auto){
     const [sym,name]=MARKETS[i]; btn.textContent='Scanning '+(i+1)+'/'+MARKETS.length;
     try{
       // demo: score the watched market on the digits shown, so table and live view agree
-      const dg=S.demo&&sym===S.sym&&S.ready?S.digits.slice():await fetchDigits(sym);
+      if(S.demo) S.demoHist[sym]=sym===S.sym&&S.ready?S.digits.slice():demoDigits(HISTORY);
+      const dg=await fetchDigits(sym);
       const w=dg.slice(-WINDOW), over=sideStats(w,'over'), under=sideStats(w,'under');
       const a=backtest(dg,'over'), b=backtest(dg,'under'), trades=a.trades+b.trades;
       rows.push({sym,name,over,under,ready:(over.ent.length?1:0)+(under.ent.length?1:0),trades,win:trades?(a.wins+b.wins)/trades:0});
