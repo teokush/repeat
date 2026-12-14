@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin No Repeat Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: control deck on top, scan board and live tape side by side, recovery lab and backtest below. Single dark look on purpose. */
+:root{
+  --void:#05080f; --deck:#0a111d; --deck2:#0e1726; --line:#17314a; --line2:#1f4566;
+  --ink:#d7e6f5; --dim:#7f98b3; --faint:#4b6580;
+  --cyan:#35e6ff; --cyan-d:#0a3d4a; --loss:#ff4d73; --loss-d:#3a1220; --win:#43f0a5; --amber:#ffc24a; --amber-d:#3a2c0c;
+  --display:'Chakra Petch','Segoe UI',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--void)}
+body{margin:0;background:var(--void);color:var(--ink);font-family:var(--display);font-size:15px;line-height:1.45;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background-image:linear-gradient(var(--void),var(--void)),linear-gradient(rgba(53,230,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(53,230,255,.045) 1px,transparent 1px);
+  background-size:auto,44px 44px,44px 44px;background-blend-mode:normal}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(900px 420px at 85% -10%,rgba(53,230,255,.10),transparent 70%),radial-gradient(700px 400px at -5% 30%,rgba(255,77,115,.06),transparent 70%)}
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;display:grid;gap:16px}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.brand h1{font-size:clamp(26px,4.4vw,44px);letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.brand h1 b{color:var(--cyan);font-weight:700;text-shadow:0 0 22px rgba(53,230,255,.55)}
+.brand p{margin:8px 0 0;color:var(--dim);max-width:62ch}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--deck)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.live{color:var(--win);border-color:#1d5a45}.pill.live i{background:var(--win);box-shadow:0 0 10px var(--win)}
+.pill.demo{color:var(--amber);border-color:#5a4412}.pill.demo i{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+
+.panel{background:linear-gradient(180deg,var(--deck2),var(--deck));border:1px solid var(--line);border-radius:4px;padding:18px;position:relative;min-width:0}
+.panel::before{content:"";position:absolute;left:-1px;top:-1px;width:18px;height:18px;border-left:2px solid var(--cyan);border-top:2px solid var(--cyan)}
+.panel::after{content:"";position:absolute;right:-1px;bottom:-1px;width:18px;height:18px;border-right:2px solid var(--cyan);border-bottom:2px solid var(--cyan);opacity:.5}
+.panel>.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;margin-bottom:14px}
+.panel h2{font-size:15px;letter-spacing:.14em;text-transform:uppercase}
+
+.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px 20px;align-items:end}
+.field{display:grid;gap:6px;min-width:0}
+.field label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.seg button{font:600 14px var(--display);letter-spacing:.08em;padding:11px 8px;background:var(--void);color:var(--dim);border:0;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed="true"]{background:var(--cyan-d);color:var(--cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
+select,input[type=number],input[type=text]{width:100%;font:500 14px var(--mono);color:var(--ink);background:var(--void);border:1px solid var(--line2);border-radius:3px;padding:10px 10px;min-height:42px}
+select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.go{font:700 15px var(--display);letter-spacing:.16em;text-transform:uppercase;min-height:44px;padding:0 22px;border:1px solid var(--cyan);border-radius:3px;background:var(--cyan-d);color:var(--cyan);cursor:pointer;
+  box-shadow:0 0 0 rgba(53,230,255,0);transition:box-shadow .2s,background .2s}
+.go:hover{background:#0d5566;box-shadow:0 0 22px rgba(53,230,255,.35)}
+.go[disabled]{opacity:.5;cursor:progress}
+.ghost{font:600 12px var(--display);letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border:1px solid var(--line2);border-radius:3px;background:transparent;color:var(--dim);cursor:pointer}
+.ghost:hover{color:var(--cyan);border-color:var(--cyan)}
+.hint{font-size:12.5px;color:var(--dim);margin:12px 0 0}
+details.adv{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+details.adv summary{cursor:pointer;color:var(--dim);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+details.adv .deck{margin-top:12px}
+
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+@media (max-width:960px){.cols{grid-template-columns:minmax(0,1fr)}}
+
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:500;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(53,230,255,.06)}
+tr.sel{background:rgba(53,230,255,.10)}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--cyan)}
+.chip{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;margin-right:4px;border-radius:2px;font:600 12px var(--mono);background:var(--amber-d);color:var(--amber);border:1px solid #6b5115}
+.chip.none{background:transparent;color:var(--faint);border-color:var(--line)}
+.bar{display:inline-block;width:70px;height:6px;background:var(--void);border:1px solid var(--line);vertical-align:middle;margin-right:8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--win))}
+.empty{padding:26px 8px;color:var(--dim);text-align:center;border:1px dashed var(--line2);border-radius:3px}
+
+.watch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 22px;align-items:center;margin-bottom:14px}
+.big{font:700 clamp(64px,12vw,104px)/1 var(--mono);width:1.25em;text-align:center;color:var(--cyan);text-shadow:0 0 28px rgba(53,230,255,.5);border:1px solid var(--line2);background:var(--void);padding:6px 0}
+.big.loss{color:var(--loss);text-shadow:0 0 28px rgba(255,77,115,.55)}
+.big.entry{color:var(--amber);text-shadow:0 0 30px rgba(255,194,74,.6);border-color:var(--amber);animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 28px rgba(255,194,74,.35)}}
+.status{display:grid;gap:6px}
+.status .state{font:700 20px var(--display);letter-spacing:.1em;text-transform:uppercase}
+.state.go-now{color:var(--amber)}.state.wait{color:var(--dim)}
+.kv{display:flex;flex-wrap:wrap;gap:6px 18px;font:12.5px var(--mono);color:var(--dim)}
+.kv b{color:var(--ink);font-weight:600}
+.tape{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+.tape span{aspect-ratio:1.25/1;display:grid;place-items:center;font:600 clamp(11px,1.6vw,15px) var(--mono);background:var(--void);border:1px solid var(--line);color:var(--dim);border-radius:2px}
+.tape span.loss{background:var(--loss-d);color:var(--loss);border-color:#5c1d31}
+.tape span.rep{background:var(--loss);color:#1a0610;border-color:var(--loss);box-shadow:0 0 10px rgba(255,77,115,.6)}
+.tape span.ent{outline:1.5px solid var(--amber);outline-offset:-2px;color:var(--amber)}
+.tape span.last{border-color:var(--cyan);box-shadow:0 0 12px rgba(53,230,255,.55)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line2)}
+
+.hist{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:16px}
+.hist div{display:grid;grid-template-rows:1fr auto auto;height:100%;text-align:center;font:11px var(--mono);color:var(--dim);gap:3px}
+.hist .col{align-self:end;width:100%;background:linear-gradient(180deg,var(--cyan),#0b4b59);min-height:2px;border-radius:1px 1px 0 0}
+.hist .col.loss{background:linear-gradient(180deg,var(--loss),#5a1830)}
+.hist .col.ent{box-shadow:0 0 0 1.5px var(--amber)}
+.hist .d{color:var(--ink);font-weight:600;font-size:13px}
+.hist .colw{display:flex;align-items:flex-end}
+
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:16px}
+.rec{border:1px solid var(--line2);background:var(--void);padding:16px;display:grid;gap:8px;min-width:0}
+.rec.best-side{border-color:var(--cyan);box-shadow:0 0 24px rgba(53,230,255,.12)}
+.rec .t{font:700 28px var(--display);letter-spacing:.04em}
+.rec .t small{font-size:12px;color:var(--dim);letter-spacing:.14em;margin-left:8px;font-weight:500}
+.rec code{display:block;padding:8px 10px;background:var(--deck);border:1px solid var(--line);font:12.5px var(--mono);color:var(--cyan);white-space:normal;overflow-wrap:anywhere}
+.ladder{display:flex;flex-wrap:wrap;gap:4px 10px;font:12px var(--mono);color:var(--dim)}
+.ladder b{color:var(--ink);font-weight:600}
+tr.top td{color:var(--cyan)}
+.pos{color:var(--win)}.neg{color:var(--loss)}.mut{color:var(--dim)}
+
+.bt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:12px}
+.bt div{border:1px solid var(--line);background:var(--void);padding:12px}
+.bt .v{font:600 26px var(--mono);margin-top:2px}
+.verdict{padding:12px 14px;border-left:3px solid var(--amber);background:var(--amber-d);color:var(--ink);font-size:14px}
+footer{color:var(--faint);font-size:12px;max-width:90ch}
+@media (max-width:520px){.watch{grid-template-columns:1fr;justify-items:start}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sidebox{border:1px solid var(--line2);background:var(--void);padding:10px 12px;display:grid;gap:6px;min-width:0;align-content:start}
+.sidebox.now{border-color:var(--amber);box-shadow:0 0 22px rgba(255,194,74,.25)}
+.sidebox h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+.tape span.uloss{background:#25173f;color:#b99bff;border-color:#47307a}
+.tape span.urep{background:#b99bff;color:#160b2b;border-color:#b99bff;box-shadow:0 0 10px rgba(185,155,255,.6)}
+.hist .col.uloss{background:linear-gradient(180deg,#b99bff,#38235f)}
+.best-line{padding:12px 14px;border-left:3px solid var(--amber);background:var(--amber-d);margin-bottom:12px}
+.best-line.ok{border-color:var(--win);background:#0c2a20}
+.tag{font:600 11px var(--mono);padding:2px 8px;border:1px solid var(--line2);border-radius:999px;color:var(--faint)}
+.tag.two{color:var(--win);border-color:#1d5a45}.tag.one{color:var(--amber);border-color:#5a4412}
+.check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);min-height:44px}
+.bt div div{border:0;background:none;padding:0}
+@media (max-width:520px){.sides{grid-template-columns:minmax(0,1fr)}.watch>.status{justify-self:stretch}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand">
+    <div class="eyebrow">Digits over + under · both sides at once</div>
+    <h1>Twin No&#8209;Repeat <b>Radar</b></h1>
+    <p>Finds the market where the losing digits of <b>both</b> contracts did not repeat right after they were hit, and shows the entry digits for each side.</p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <span class="pill" id="conn"><i></i><span id="connTxt">connecting…</span></span>
+    <button class="ghost" id="retry" type="button">Retry live</button>
+  </div>
+</header>
+
+<section class="panel" aria-labelledby="h-ctl">
+  <div class="hd"><h2 id="h-ctl">Control deck</h2><span class="eyebrow" id="lossInfo"></span></div>
+  <div class="deck">
+    <div class="field"><label for="over">Over side</label><select id="over"></select></div>
+    <div class="field"><label for="under">Under side</label><select id="under"></select></div>
+    <div class="field"><label for="market">Market</label><select id="market"></select></div>
+    <div class="field"><button class="go" id="scan" type="button">Scan best market</button></div>
+  </div>
+  <label class="check"><input type="checkbox" id="auto"> Rescan every 30 seconds and move to a better market</label>
+  <details class="adv">
+    <summary>Entry rules and connection</summary>
+    <div class="deck">
+      <div class="field"><label for="minOcc">Min hits of a losing digit</label><input id="minOcc" type="number" min="1" max="20" value="2"></div>
+      <div class="field"><label for="maxRep">Repeats allowed (0 = none)</label><input id="maxRep" type="number" min="0" max="5" value="0"></div>
+      <div class="field"><label for="wsurl">Deriv WebSocket URL</label><input id="wsurl" type="text" value="wss://api.derivws.com/trading/v1/options/ws/public" spellcheck="false"></div>
+    </div>
+  </details>
+  <p class="hint" id="rule"></p>
+</section>
+
+<section class="panel" aria-labelledby="h-scan">
+  <div class="hd"><h2 id="h-scan">Market scan</h2><span class="eyebrow" id="scanInfo">last 100 ticks per market</span></div>
+  <div class="best-line" id="bestLine">Press <b>Scan best market</b>. A market is ready only when both sides have a clean entry digit.</div>
+  <div class="tw" id="scanOut"></div>
+</section>
+
+<section class="panel" aria-labelledby="h-live">
+  <div class="hd"><h2 id="h-live">Live watch · 100 ticks</h2><span class="eyebrow mono" id="liveSym">—</span></div>
+  <div class="watch">
+    <div class="big" id="big" aria-live="polite">–</div>
+    <div class="status">
+      <div class="state wait" id="state">Waiting for ticks</div>
+      <div class="sides">
+        <div class="sidebox" id="box-over"></div>
+        <div class="sidebox" id="box-under"></div>
+      </div>
+    </div>
+  </div>
+  <div class="tape" id="tape" aria-label="Last 100 digits, oldest first"></div>
+  <div class="legend">
+    <span><i style="background:var(--loss-d)"></i>over loses</span>
+    <span><i style="background:var(--loss)"></i>over repeat</span>
+    <span><i style="background:#25173f"></i>under loses</span>
+    <span><i style="background:#b99bff"></i>under repeat</span>
+    <span><i style="outline:1.5px solid var(--amber);outline-offset:-2px"></i>entry digit</span>
+  </div>
+  <div class="hist" id="hist" aria-label="Digit frequency in the last 100 ticks"></div>
+</section>
+
+<section class="panel" aria-labelledby="h-rec">
+  <div class="hd"><h2 id="h-rec">Recovery lab</h2><span class="eyebrow" id="recInfo">pick a market to fill this in</span></div>
+  <div class="recs" id="recs"></div>
+  <p class="hint">Martingale factor is the stake multiplier that makes one recovery win repay the lost stake plus an equal profit, at about 96.5% of fair odds. Stakes grow fast after losses, so set a stop loss.</p>
+</section>
+
+<section class="panel" aria-labelledby="h-bt">
+  <div class="hd"><h2 id="h-bt">Backtest of the entry rule</h2><span class="eyebrow" id="btInfo">rolling 100-tick window over recent history</span></div>
+  <div class="bt" id="bt"></div>
+  <div class="verdict" id="verdict">Pick a market to test the rule on its recent history.</div>
+</section>
+
+<footer>Analysis uses the last digit of each tick. A contract is bought on the tick after an entry digit appears and settles on the following tick. Synthetic index digits are generated randomly, so a clean pattern in the last 100 ticks can end at any time. Test on a demo account first and keep a stop loss set.</footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+const MARKETS=[['R_10','Volatility 10'],['R_25','Volatility 25'],['R_50','Volatility 50'],['R_75','Volatility 75'],['R_100','Volatility 100'],
+  ['1HZ10V','Volatility 10 (1s)'],['1HZ15V','Volatility 15 (1s)'],['1HZ25V','Volatility 25 (1s)'],['1HZ30V','Volatility 30 (1s)'],
+  ['1HZ50V','Volatility 50 (1s)'],['1HZ75V','Volatility 75 (1s)'],['1HZ90V','Volatility 90 (1s)'],['1HZ100V','Volatility 100 (1s)']];
+const NAME=Object.fromEntries(MARKETS);
+const PAYOUT=0.965, WINDOW=100, HISTORY=1000, SIDES=['over','under'];
+const S={bar:{over:1,under:8},minOcc:2,maxRep:0,sym:'R_100',demo:false,ws:null,subId:null,digits:[],pip:{},scan:[],pend:null,paper:null,demoTimer:null,seq:0,scanning:false,ready:false};
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const cap=s=>s==='over'?'Over':'Under';
+const label=s=>cap(s)+' '+S.bar[s];
+const newPaper=()=>({over:{w:0,l:0},under:{w:0,l:0}});
+
+/* ---------- rules ---------- */
+const range=side=>side==='over'?[0,S.bar.over]:[S.bar.under,9];
+const loses=(side,d)=>{const [l,h]=range(side);return d>=l&&d<=h};
+const lossProb=side=>{const [l,h]=range(side);return (h-l+1)/10};
+function analyse(w,side){ // w: digits oldest first. Pairs (losing digit, digit after it).
+  const [lo,hi]=range(side), out=[];
+  for(let d=lo;d<=hi;d++){let occ=0,rep=0;
+    for(let i=0;i<w.length-1;i++){ if(w[i]===d){occ++; if(loses(side,w[i+1]))rep++;} }
+    out.push({d,occ,rep,ok:occ>=S.minOcc&&rep<=S.maxRep});}
+  return out;
+}
+const entriesOf=a=>a.filter(x=>x.ok).map(x=>x.d);
+function sideStats(w,side){
+  const an=analyse(w,side), occ=an.reduce((a,x)=>a+x.occ,0), rep=an.reduce((a,x)=>a+x.rep,0);
+  return {ent:entriesOf(an),occ,rep,rate:occ?rep/occ:1};
+}
+// every tick where an entry digit appeared, judged only on the 100 ticks up to it
+function signals(digits,side){
+  const out=[];
+  for(let t=WINDOW-1;t<digits.length-1;t++)
+    if(loses(side,digits[t])&&entriesOf(analyse(digits.slice(t-WINDOW+1,t+1),side)).includes(digits[t]))out.push(t);
+  return out;
+}
+function backtest(digits,side){
+  const sig=signals(digits,side);
+  return {trades:sig.length,wins:sig.filter(t=>!loses(side,digits[t+1])).length};
+}
+function wilsonLB(h,n,z=1.96){ if(!n)return 0; const p=h/n,d=1+z*z/n; return (p+z*z/(2*n)-z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n)))/d; }
+function recovery(digits,side){
+  let trig=signals(digits,side), basis='after entry signals';
+  if(trig.length<30){basis='after any losing digit (signals too rare)';trig=[];
+    for(let t=0;t<digits.length-1;t++) if(loses(side,digits[t]))trig.push(t);}
+  const opts=(side==='over'?[1,2,3,4]:[8,7,6,5]).map(b=>{
+    const h=trig.filter(t=>side==='over'?digits[t+1]>b:digits[t+1]<b).length, n=trig.length;
+    const p=side==='over'?(9-b)/10:b/10, r=PAYOUT/p-1;
+    return {b,p,n,h,hit:n?h/n:0,factor:1+1/r,edge:wilsonLB(h,n)*PAYOUT/p-1};
+  });
+  return {best:opts.reduce((a,o)=>o.edge>a.edge?o:a),basis,n:trig.length};
+}
+
+/* ---------- data ---------- */
+const rnd=()=>Math.floor(Math.random()*10);
+const demoDigits=n=>Array.from({length:n},rnd);
+function setConn(kind,txt){const c=$('conn');c.className='pill '+kind;$('connTxt').textContent=txt}
+let reqId=1; const pend=new Map();
+function openWS(url){
+  return new Promise((res,rej)=>{
+    let ws; try{ws=new WebSocket(url)}catch(e){return rej(e)}
+    const to=setTimeout(()=>{try{ws.close()}catch(_){};rej(new Error('timeout'))},6000);
+    ws.onopen=()=>{clearTimeout(to);res(ws)};
+    ws.onerror=()=>{clearTimeout(to);rej(new Error('socket error'))};
+    ws.onclose=()=>{if(S.ws===ws){S.ws=null;S.subId=null;setConn('','disconnected · press Retry live')}};
+    ws.onmessage=ev=>{
+      let m;try{m=JSON.parse(ev.data)}catch(_){return}
+      if(m.msg_type==='tick'&&m.tick&&m.tick.symbol===S.sym){ if(m.subscription)S.subId=m.subscription.id; onTick(m.tick); }
+      const p=m.req_id&&pend.get(m.req_id);
+      if(p){pend.delete(m.req_id);clearTimeout(p.to); m.error?p.rej(new Error(m.error.message)):p.res(m);}
+    };
+  });
+}
+function send(obj){
+  return new Promise((res,rej)=>{
+    if(!S.ws||S.ws.readyState!==1)return rej(new Error('not connected'));
+    const id=reqId++; const to=setTimeout(()=>{pend.delete(id);rej(new Error('no reply'))},12000);
+    pend.set(id,{res,rej,to}); S.ws.send(JSON.stringify({...obj,req_id:id}));
+  });
+}
+async function goLive(){
+  stopDemo(); setConn('','connecting…');
+  if(S.ws){const old=S.ws;S.ws=null;S.subId=null;old.close()}
+  const urls=[$('wsurl').value.trim(),'wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id=1089'].filter((u,i,a)=>u&&a.indexOf(u)===i);
+  S.demo=true;
+  for(const u of urls){
+    try{ S.ws=await openWS(u); S.demo=false; setConn('live','LIVE · Deriv'); break; }catch(e){ S.ws=null; }
+  }
+  if(S.demo) setConn('demo','DEMO · simulated · could not reach Deriv');
+  S.scan=[]; renderScan();
+  watch(S.sym);
+}
+async function fetchDigits(sym){
+  if(S.demo) return demoDigits(HISTORY);
+  const m=await send({ticks_history:sym,count:HISTORY,end:'latest',style:'ticks'});
+  const pip=m.pip_size??2; S.pip[sym]=pip;
+  return m.history.prices.map(p=>Number(Number(p).toFixed(pip).slice(-1)));
+}
+function stopDemo(){if(S.demoTimer){clearInterval(S.demoTimer);S.demoTimer=null}}
+async function watch(sym){
+  const seq=++S.seq;
+  S.sym=sym; S.ready=false; $('market').value=sym; $('liveSym').textContent=NAME[sym]+' · '+sym;
+  stopDemo(); S.pend=null; S.paper=newPaper(); S.digits=[];
+  if(S.ws&&S.subId){try{S.ws.send(JSON.stringify({forget:S.subId}))}catch(_){} S.subId=null}
+  let d;
+  try{ d=await fetchDigits(sym); }
+  catch(e){ if(seq===S.seq){clearLive('No data for this market: '+e.message)} return; } // never fill live view with made-up digits
+  if(seq!==S.seq)return;
+  S.digits=d; S.ready=true; renderAll();
+  if(S.demo){ S.demoTimer=setInterval(()=>pushDigit(rnd()),700); }
+  else { try{ await send({ticks:sym,subscribe:1}); }catch(e){ if(seq===S.seq)$('state').textContent='Live ticks failed: '+e.message; } }
+}
+function clearLive(msg){
+  $('big').textContent='–'; $('big').className='big'; $('state').className='state wait'; $('state').textContent=msg;
+  ['box-over','box-under','tape','hist','recs','bt'].forEach(i=>$(i).replaceChildren()); $('verdict').textContent=msg;
+}
+function onTick(t){
+  if(!S.ready)return;
+  const pip=t.pip_size??S.pip[t.symbol]??2;
+  pushDigit(Number(Number(t.quote).toFixed(pip).slice(-1)));
+}
+function pushDigit(d){
+  if(S.pend){ const p=S.paper[S.pend]; if(loses(S.pend,d))p.l++; else p.w++; S.pend=null; }
+  S.digits.push(d); if(S.digits.length>HISTORY)S.digits.shift();
+  const w=S.digits.slice(-WINDOW);
+  S.pend=SIDES.find(s=>entriesOf(analyse(w,s)).includes(d))||null; // sides never share a losing digit
+  renderLive();
+}
+
+/* ---------- rendering ---------- */
+const span=(s)=>{const [l,h]=range(s);return l===h?String(l):l+'–'+h};
+function renderRule(){
+  $('lossInfo').textContent=label('over')+' loses on '+span('over')+' · '+label('under')+' loses on '+span('under');
+  $('rule').textContent='On each side, a losing digit becomes an entry digit when it appeared at least '+S.minOcc+' times in the last 100 ticks and was followed by another losing digit of the same side at most '+S.maxRep+' time'+(S.maxRep===1?'':'s')+'. A market is READY when both sides have at least one entry digit.';
+}
+function renderLive(){
+  const w=S.digits.slice(-WINDOW); if(!w.length)return;
+  const st={over:sideStats(w,'over'),under:sideStats(w,'under')}, last=w[w.length-1];
+  const hit=SIDES.find(s=>st[s].ent.includes(last)), both=SIDES.every(s=>st[s].ent.length);
+  const big=$('big'); big.textContent=last; big.className='big'+(hit?' entry':SIDES.some(s=>loses(s,last))?' loss':'');
+  const state=$('state'); state.className='state '+(hit?'go-now':'wait');
+  state.textContent=hit?'Entry now · buy '+label(hit)+(both?'':' (other side not ready)'):both?'Both sides ready · wait for an entry digit':'Not both sides · change market';
+  SIDES.forEach(s=>{
+    const box=$('box-'+s), x=st[s]; box.className='sidebox'+(hit===s?' now':'');
+    const chips=el('div','kv');
+    if(x.ent.length){chips.append(el('span',null,'Entry'));x.ent.forEach(d=>chips.append(el('span','chip',d)));}
+    else chips.append(el('span','chip none','none qualify'));
+    const info=el('div','kv'); info.append(el('span',null,'Repeats '),el('b',null,x.rep+'/'+x.occ),el('span',null,'Paper '),el('b',null,S.paper[s].w+'W '+S.paper[s].l+'L'));
+    box.replaceChildren(el('h3',null,label(s)),chips,info);
+  });
+  const tape=$('tape'); tape.replaceChildren();
+  w.forEach((d,i)=>{
+    const e=el('span',null,d), s=SIDES.find(x=>loses(x,d));
+    if(s){const rep=i>0&&loses(s,w[i-1]); e.className=s==='over'?(rep?'rep':'loss'):(rep?'urep':'uloss'); if(st[s].ent.includes(d))e.classList.add('ent');}
+    if(i===w.length-1)e.classList.add('last');
+    tape.append(e);
+  });
+  const cnt=Array(10).fill(0); w.forEach(d=>cnt[d]++); const mx=Math.max(...cnt,1), h=$('hist'); h.replaceChildren();
+  for(let d=0;d<10;d++){
+    const c=el('div'), cw=el('div','colw'), s=SIDES.find(x=>loses(x,d));
+    const col=el('div','col'+(s==='over'?' loss':s==='under'?' uloss':'')+(s&&st[s].ent.includes(d)?' ent':''));
+    col.style.height=Math.max(2,cnt[d]/mx*100)+'%'; cw.append(col);
+    c.append(cw,el('span',null,cnt[d]+'%'),el('span','d',d)); h.append(c);
+  }
+}
+function renderRecovery(){
+  const box=$('recs'); box.replaceChildren(); const info=[];
+  SIDES.forEach(s=>{
+    const r=recovery(S.digits,s), o=r.best, fac=Math.ceil(o.factor*10)/10, c=el('div','rec');
+    const t=el('div','t',cap(s)+' '+o.b); t.append(el('small',null,'RECOVERY FOR '+label(s).toUpperCase()));
+    const lad=el('div','ladder'); let stake=1; lad.append(el('span',null,'Stake after loss:'));
+    for(let i=1;i<=4;i++){stake=Math.round(stake*fac*100)/100;lad.append(el('span',null,i+' → '),el('b',null,stake.toFixed(2)));}
+    c.append(t,el('div','mut','Hit '+(o.hit*100).toFixed(1)+'% (chance '+(o.p*100).toFixed(0)+'%) · '+r.n+' samples '+r.basis),
+      el('code',null,'Prediction 2 = '+o.b+' ('+s+') · Martingale Factor = '+fac.toFixed(1)),lad,
+      el('div',o.edge>=0?'pos':'mut','Edge floor '+(o.edge*100).toFixed(1)+'%'+(o.edge<0?' · sample did not beat the payout':'')));
+    box.append(c);
+  });
+  $('recInfo').textContent=NAME[S.sym]+' · best recovery for each side';
+}
+function renderBacktest(){
+  const r={over:backtest(S.digits,'over'),under:backtest(S.digits,'under')};
+  const trades=r.over.trades+r.under.trades, wins=r.over.wins+r.under.wins;
+  const exp=SIDES.reduce((a,s)=>a+r[s].trades*(1-lossProb(s)),0), vr=SIDES.reduce((a,s)=>a+r[s].trades*lossProb(s)*(1-lossProb(s)),0);
+  const z=vr?(wins-exp)/Math.sqrt(vr):0, pct=(w,n)=>n?(w/n*100).toFixed(1)+'%':'–';
+  const bt=$('bt'); bt.replaceChildren();
+  const tile=(l,v,sub,c)=>{const d=el('div');d.append(el('div','eyebrow',l),el('div','v '+(c||''),v),el('div','mut',sub));bt.append(d)};
+  SIDES.forEach(s=>tile(label(s),pct(r[s].wins,r[s].trades),r[s].trades+' trades · chance '+((1-lossProb(s))*100).toFixed(0)+'%'));
+  tile('Both sides',pct(wins,trades),trades+' trades',z>=2?'pos':z<=-2?'neg':'');
+  tile('Pure chance',trades?pct(exp,trades):'–','same trade mix','mut');
+  $('verdict').textContent=trades<30?'Only '+trades+' entry trades in '+S.digits.length+' ticks, too few to judge.'
+    :z>=2?'Win rate beat chance by '+z.toFixed(1)+' standard errors over '+trades+' trades. Confirm on the live tape and on demo before staking.'
+    :z<=-2?'Win rate fell below chance by '+Math.abs(z).toFixed(1)+' standard errors. The entry rule has been working against you here.'
+    :'Win rate is within normal chance. The no-repeat pattern gave no clear edge on earlier ticks here.';
+  $('btInfo').textContent=NAME[S.sym]+' · '+S.digits.length+' ticks';
+}
+function renderAll(){ renderRule(); if(!S.ready)return; renderLive(); renderRecovery(); renderBacktest(); highlightRows(); }
+function renderScan(){
+  const out=$('scanOut'), line=$('bestLine'); out.replaceChildren();
+  if(!S.scan.length){line.className='best-line';line.textContent='Press Scan best market. A market is ready only when both sides have a clean entry digit.';return}
+  const top=S.scan[0];
+  line.className='best-line'+(top.ready===2?' ok':'');
+  line.textContent=top.ready===2
+    ?'Best market: '+top.name+' · '+label('over')+' entry '+top.over.ent.join(', ')+' · '+label('under')+' entry '+top.under.ent.join(', ')
+    :'No market has both sides clean right now. Closest is '+(top.err?'none (no data)':top.name)+'. Wait and scan again.';
+  const tbl=el('table'), hd=el('thead'), hr=el('tr');
+  [['#',''],['Market',''],['Status',''],[label('over')+' entry',''],['Repeats','r'],[label('under')+' entry',''],['Repeats','r'],['Backtest win','r']].forEach(([x,c])=>hr.append(el('th',c,x)));
+  hd.append(hr); tbl.append(hd);
+  const body=el('tbody');
+  S.scan.forEach((m,i)=>{
+    const tr=el('tr'); tr.dataset.sym=m.sym; tr.tabIndex=0;
+    const tag=el('td'); tag.append(el('span','tag'+(m.ready===2?' two':m.ready===1?' one':''),m.err?'NO DATA':m.ready===2?'READY':m.ready===1?'ONE SIDE':'SKIP'));
+    tr.append(el('td','num',i+1),el('td',null,m.name),tag);
+    SIDES.forEach(s=>{const x=m[s], c=el('td');
+      if(x&&x.ent.length)x.ent.forEach(d=>c.append(el('span','chip',d))); else c.append(el('span','chip none','none'));
+      tr.append(c,el('td','r num',x?x.rep+'/'+x.occ:'–'));});
+    tr.append(el('td','r num',m.trades>=10?(m.win*100).toFixed(0)+'% ('+m.trades+')':'–'));
+    const go=()=>watch(m.sym); tr.addEventListener('click',go); tr.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    body.append(tr);
+  });
+  tbl.append(body); out.append(tbl); highlightRows();
+}
+function highlightRows(){ document.querySelectorAll('#scanOut tbody tr').forEach(r=>r.classList.toggle('sel',r.dataset.sym===S.sym)); }
+
+/* ---------- scan ---------- */
+async function scan(auto){
+  if(S.scanning)return; S.scanning=true;
+  const btn=$('scan'); btn.disabled=true; const rows=[], key=JSON.stringify([S.bar,S.minOcc,S.maxRep,S.demo]);
+  for(let i=0;i<MARKETS.length;i++){
+    const [sym,name]=MARKETS[i]; btn.textContent='Scanning '+(i+1)+'/'+MARKETS.length;
+    try{
+      // demo: score the watched market on the digits shown, so table and live view agree
+      const dg=S.demo&&sym===S.sym&&S.ready?S.digits.slice():await fetchDigits(sym);
+      const w=dg.slice(-WINDOW), over=sideStats(w,'over'), under=sideStats(w,'under');
+      const a=backtest(dg,'over'), b=backtest(dg,'under'), trades=a.trades+b.trades;
+      rows.push({sym,name,over,under,ready:(over.ent.length?1:0)+(under.ent.length?1:0),trades,win:trades?(a.wins+b.wins)/trades:0});
+    }catch(e){ rows.push({sym,name,err:true,ready:-1,trades:0,win:0}); }
+  }
+  S.scanning=false; btn.disabled=false; btn.textContent='Scan best market';
+  if(key!==JSON.stringify([S.bar,S.minOcc,S.maxRep,S.demo]))return; // settings changed mid-scan
+  // ready sides first, then fewest repeats across both sides, then most entry digits
+  const rate=m=>m.err?9:m.over.rate+m.under.rate, n=m=>m.err?0:m.over.ent.length+m.under.ent.length;
+  rows.sort((x,y)=>y.ready-x.ready||rate(x)-rate(y)||n(y)-n(x));
+  S.scan=rows; renderScan();
+  $('scanInfo').textContent='last 100 ticks per market · '+(S.demo?'SIMULATED':'live')+' · '+new Date().toLocaleTimeString();
+  const best=rows[0]; if(best.err)return;
+  const cur=rows.find(m=>m.sym===S.sym);
+  if(!auto||(best.ready===2&&(!cur||cur.ready<2))) watch(best.sym);
+}
+
+/* ---------- wiring ---------- */
+function fill(side,list){
+  const sel=$(side);
+  list.forEach(b=>{const [l,h]=side==='over'?[0,b]:[b,9];const o=el('option',null,cap(side)+' '+b+'  (loses on '+l+'–'+h+')');o.value=b;sel.append(o)});
+  sel.value=S.bar[side];
+  sel.addEventListener('change',e=>{S.bar[side]=Number(e.target.value);settingsChanged()});
+}
+function settingsChanged(){ S.scan=[]; renderScan(); S.pend=null; S.paper=newPaper(); renderAll(); }
+MARKETS.forEach(([s,n])=>{const o=el('option',null,n+' · '+s);o.value=s;$('market').append(o)});
+$('market').value=S.sym;
+fill('over',[1,2,3]); fill('under',[8,7,6]);
+$('market').addEventListener('change',e=>watch(e.target.value));
+$('minOcc').addEventListener('change',e=>{S.minOcc=Math.max(1,Number(e.target.value)||1);settingsChanged()});
+$('maxRep').addEventListener('change',e=>{S.maxRep=Math.max(0,Number(e.target.value)||0);settingsChanged()});
+$('scan').addEventListener('click',()=>scan(false));
+$('retry').addEventListener('click',goLive);
+setInterval(()=>{if($('auto').checked&&!document.hidden)scan(true)},30000);
+S.paper=newPaper(); renderRule();
+window.__radar={S,analyse,backtest,sideStats,signals};
+if(/[?&]demo/.test(location.search)){S.demo=true;setConn('demo','DEMO · simulated random digits');watch(S.sym)} else goLive();
+})();
+</script>
+</body>
+</html>
